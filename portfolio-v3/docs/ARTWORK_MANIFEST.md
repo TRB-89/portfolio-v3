@@ -7,6 +7,10 @@ Asset specification and integration status for `public/artwork/` and `public/por
 | :--- | :--- | :--- | :--- |
 | **Tarun R.** | `tarun-editorial.webp` (primary), `tarun-editorial.png` (source/fallback) | `768×1024` (51,332 B WebP / 819,280 B PNG) | **Integrated** (`isPlaceholderPortrait: false`) |
 
+## Branded Posters (`public/branding/`)
+- **Status**: `0 / 7` supplied (`public/branding/` directory not present yet: `vortex.png`, `pxt.png`, `parallax.png`, `aura.png`, `cpi-x.png`, `one-planet.png`, `medremind.png`).
+- **Active Fallback**: Existing optimized WebP assets in `public/artwork/` (`-card.webp`, `-bg.webp`, `-cover.webp`) remain active until `public/branding/*.png` files are supplied.
+
 ## Project Artwork (`public/artwork/`)
 All 7 engineering projects use optimized local WebP assets derived from the supplied master imagery, with SVG placeholders (`<slug>.svg`) preserved as `fallbackSrc`:
 

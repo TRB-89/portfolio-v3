@@ -14,7 +14,39 @@
 
 - **Phase 9 (Production Deployment Preparation)**:
   - Verified `package.json`, `vercel.json` (Vite, `npm run build`, `dist`, SPA rewrites), and `.gitignore`.
-  - Confirmed all 21 project WebP assets, personal portrait (`tarun-editorial.webp` & `.png`), and documentation are staged for `https://github.com/TRB-89/portfolio-v3.git` with zero temporary screenshots, caches, secrets, or dev logs in the repository.
+  - Committed and pushed release (`deab6a3`) to `https://github.com/TRB-89/portfolio-v3.git`.
+- **Design Revision 2 — Planning & Checkpoint**:
+  - Created Git rollback checkpoint (`backup/pre-design-revision-2` branch & `v3-pre-revision-2` tag at `deab6a3`).
+  - Created `docs/DESIGN_REVISION_2.md` detailing the `I ENGINEER.` opening composition, CSS 3D curved gallery, dynamic 8-colour theme registry, flat sportswear-inspired logo slots, GSAP timelines, responsive strategy, and R2.1–R2.4 phases.
+
+- **Phase R2.1 (Dynamic Theme Registry, Branding & Pill Navigation)**:
+  - Created `src/data/themes.ts` (`PERSONAL_THEME` + 7 `PROJECT_THEMES`, including `light` mode for `AURA` & `ONE PLANET` with `#191817` dark text) and `src/lib/themeContext.tsx`.
+  - Updated `Navbar.tsx` with theme-aware compact pill navigation (`HOME | PROJECTS | ABOUT`) and GSAP active-pill indicator while preserving `INDEX (07)` and `MENU`.
+  - Wired smooth GSAP environmental colour transitions and ambient studio lighting into `CinematicBackdrop.tsx` and `Home.tsx`, removing red/desaturation filters from project artwork.
+  - Inspected `public/branding/`: `0 / 7` supplied (`vortex.png` .. `medremind.png` missing); existing `public/artwork/*.webp` posters retained as active assets.
+- **Phase R2.2 (Immersive Curved 3D Gallery)**:
+  - Refactored `src/components/carousel/ProjectCarousel.tsx` into a CSS 3D curved horizontal arc (`perspective: 1400px` desktop / `950px` mobile, `transformStyle: 'preserve-3d'`) driven by GSAP (`rotationY`, `z`, `x`, `opacity`), keeping the active panel flat and neighboring panels angled along the arc.
+  - Added wheel/trackpad navigation, velocity-based inertial pointer drag without React re-renders on `pointermove`, circular 8-slide navigation, `object-contain` poster framing, `scale-y-[-1]` floor reflections with fade mask & `activeTheme.reflection` tint, and `prefers-reduced-motion` fallback.
+  - Verified with `npx tsc -b`, `npx oxlint .`, `npm run build` (`dist/assets/index-CTNATjIU.css` 33.08 kB, `dist/assets/index-CJyMvX-S.js` 406.74 kB), and Playwright across all 8 slides, drag/wheel/touch/keyboard navigation, light themes (`AURA`, `ONE PLANET`), reduced motion, and `1440x900` / `375x812` viewports.
+- **Phase R2.3 (Opening Homepage & Gallery Entry)**:
+  - Updated `src/pages/Home.tsx` with the `HOME` editorial opening composition (`I ENGINEER.`, `Intelligent systems and digital experiences.`, Tarun R. profile & portrait, warm vermilion `#A33B30` environment, compact curved gallery preview, and `VIEW PROJECTS` control).
+  - Implemented GSAP `HOME` ↔ `PROJECTS` (`?view=projects`) gallery-entry and reverse transitions on a single persistent `ProjectCarousel` instance with `prefers-reduced-motion` support and browser Back/Forward history synchronization.
+  - Verified with `npx tsc -b`, `npx oxlint .`, `npm run build` (`dist/assets/index-Dt8ZGlJC.css` 34.05 kB, `dist/assets/index-CVBw9sN1.js` 410.74 kB), and Playwright across `HOME` → `PROJECTS` → `HOME`, browser history, rapid toggling, all 8 slides, reduced motion, and `1440x900` / `375x812` viewports.
+- **Phase R2.4–R2.5 (Environmental Refinement & Seamless Project Expansion)**:
+  - Added shared-element FLIP transition state (`src/lib/themeContext.tsx`, `src/lib/flipOverlay.ts`) with automatic overlay cleanup, neighbour panel fade in `ProjectCarousel.tsx`, and route-transition deduplication in `RouteTransition.tsx`.
+  - Integrated project theme synchronization across `Navbar.tsx`, `LayoutShell.tsx`, and `Project.tsx` (all 7 project themes including light-mode `AURA` and `ONE PLANET`), added `← BACK TO PROJECTS` reverse navigation restoring `?view=projects&slide=<slug>`, and preserved all verified case study content.
+  - Verified with `npx tsc -b`, `npx oxlint .`, `npm run build` (`dist/assets/index-rUPblZXM.css` 33.50 kB, `dist/assets/index-CP2UuQfT.js` 416.07 kB), and Playwright across `PROJECTS → VORTEX → PROJECTS`, `AURA` light-theme navigation, all 7 direct `/project/:slug` routes, `/about` profile navigation, browser Back/Forward, `prefers-reduced-motion`, and `1440x900` / `375x812` viewports.
+- **Phase R2.6 (Final Branding & Reference Fidelity)**:
+  - Verified all 7 active project WebP poster sets (`vortex`, `pxt`, `parallax`, `aura`, `cpi-x`, `one-planet`, `medremind`) in `public/artwork/` (`one-planet` text-free nature emblem, `parallax` orbital Earth identity, zero active gothic artwork, SVG backups preserved).
+  - Verified `npx tsc -b`, `npx oxlint .` (`0` warnings, `0` errors across `29` files), `npm run build`, and Playwright visual regression across desktop (`1440x900`) and mobile (`375x812`) with zero broken images, zero horizontal overflow, and zero console errors.
+  - Known visual limitation: No reference video file was attached in the workspace, so curvature, spacing, and transition timing were verified against `DESIGN_REVISION_2.md` rather than frame-matched to the video; `public/branding/*.png` remains unsupplied (`False`).
+- **Phase R2.7–R2.8 (Production Audit & Release)**:
+  - Final build (`npx tsc -b`, `npx oxlint .`, `npm run build`) and Revision 2 Playwright suites (`R2.3`, `R2.4–R2.5`, `R2.6`) passed with zero console/page errors.
+  - Production Lighthouse audit (`http://localhost:4173/`): Performance `90`, Accessibility `100`, Best Practices `100`, SEO `100`.
+  - Release committed (`release: Portfolio V3 R2 — immersive brand experience`) and pushed to `origin main`.
+
+## Pending Work
+- Optional `public/branding/*.png` conversion if standalone logo files are supplied later.
 
 ## Production Bundle Measurements (`npm run build`)
 - `dist/index.html`: `2.08 kB` (`0.74 kB` gzip)
@@ -38,6 +70,8 @@
 - `verify_phase8e.py`: Passed (`PHASE 8E INTERACTION & ACCESSIBILITY QA PASSED`) — carousel drag & keyboard, Archive filters & direct refresh, About, Contact (`mailto:` + `COPY EMAIL` -> `COPIED` + zero LinkedIn), back/forward navigation, menu focus restoration + scroll-lock cleanup, and `reduced-motion: reduce`.
 
 ## Remaining Non-Blocking Limitations
+- **Branded Posters (`public/branding/`) Missing**: `vortex.png`, `pxt.png`, `parallax.png`, `aura.png`, `cpi-x.png`, `one-planet.png`, `medremind.png` are not yet present in `public/branding/`; existing `public/artwork/*.webp` assets remain active.
+- **Reference Video Not Attached**: No video file was attached in the Design Revision 2 prompt; `docs/DESIGN_REVISION_2.md` is authored from the detailed specification.
 - **Resume PDF (`public/resume/`)**: Not yet supplied; resume link remains intentionally hidden.
 - **Unverified External Project Repos**: Source repos/benchmarks for the 6 non-VORTEX projects are not in this workspace; unverified claims remain intentionally omitted.
 

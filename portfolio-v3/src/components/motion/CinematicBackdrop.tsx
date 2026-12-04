@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
 import { CAROUSEL_SLIDES, type CarouselSlide } from '../../data/carouselSlides'
+import { getThemeById } from '../../data/themes'
 import { getPrimaryArtworkSrc, preloadArtworkSlot } from '../../lib/artwork'
 
 interface CinematicBackdropProps {
@@ -15,17 +16,13 @@ interface BackdropLayerState {
 
 function getBackdropClasses(slide: CarouselSlide): string {
   if (slide.kind === 'profile') {
-    return 'absolute inset-0 h-full w-full object-cover opacity-80 saturate-[0.82] contrast-[0.96] brightness-[1.04]'
+    return 'absolute inset-0 h-full w-full object-cover opacity-80'
   }
-  if (!slide.project.isPlaceholderArtwork) {
-    return 'absolute inset-0 h-full w-full object-cover opacity-72 saturate-[0.8] contrast-[0.98] brightness-[1.02]'
-  }
-  return 'absolute inset-0 h-full w-full object-cover opacity-32 mix-blend-multiply'
+  return 'absolute inset-0 h-full w-full object-cover opacity-55'
 }
 
 function getTargetOpacity(slide: CarouselSlide): number {
-  if (slide.kind === 'profile') return 0.8
-  return slide.project.isPlaceholderArtwork ? 0.32 : 0.72
+  return slide.kind === 'profile' ? 0.8 : 0.55
 }
 
 export function CinematicBackdrop({
@@ -33,6 +30,7 @@ export function CinematicBackdrop({
   slides = CAROUSEL_SLIDES,
 }: CinematicBackdropProps) {
   const activeSlide = slides[activeIndex] ?? slides[0]
+  const theme = getThemeById(activeSlide.id)
 
   const [displayed, setDisplayed] = useState<BackdropLayerState>(() => ({
     slide: activeSlide,
@@ -42,7 +40,30 @@ export function CinematicBackdrop({
 
   const incomingRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const bgRef = useRef<HTMLDivElement>(null)
   const requestIdRef = useRef(0)
+
+  // Smooth GSAP environmental background transition
+  useEffect(() => {
+    const bgEl = bgRef.current
+    if (!bgEl) return
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    if (prefersReducedMotion) {
+      gsap.set(bgEl, { backgroundColor: theme.background })
+      return
+    }
+    const ctx = gsap.context(() => {
+      gsap.to(bgEl, {
+        backgroundColor: theme.background,
+        duration: 0.65,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      })
+    }, containerRef)
+    return () => ctx.revert()
+  }, [theme.background])
 
   useEffect(() => {
     const total = slides.length
@@ -111,9 +132,13 @@ export function CinematicBackdrop({
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--color-bg)]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      <div className="absolute inset-0 bg-[var(--color-bg)]" />
+      <div
+        ref={bgRef}
+        style={{ backgroundColor: theme.background }}
+        className="absolute inset-0"
+      />
 
       {displayed.resolvedSrc ? (
         <img
@@ -144,8 +169,13 @@ export function CinematicBackdrop({
         />
       ) : null}
 
-      {/* Soft studio tint preserving natural highlights & facial clarity */}
-      <div className="absolute inset-0 bg-[var(--color-primary-deep)]/14" />
+      {/* Controlled ambient studio lighting matched to active theme */}
+      <div
+        className="absolute inset-0 transition-colors duration-500"
+        style={{
+          background: `radial-gradient(circle at 50% 45%, ${theme.ambient} 0%, transparent 72%)`,
+        }}
+      />
     </div>
   )
 }

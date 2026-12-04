@@ -1,13 +1,15 @@
 import gsap from 'gsap'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useActiveTheme } from '../../lib/themeContext'
 
 interface RouteTransitionProps {
   children: ReactNode
 }
 
 export function RouteTransition({ children }: RouteTransitionProps) {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  const { hasPendingTransition } = useActiveTheme()
   const containerRef = useRef<HTMLDivElement>(null)
   const isFirstRender = useRef(true)
 
@@ -19,6 +21,12 @@ export function RouteTransition({ children }: RouteTransitionProps) {
 
     const el = containerRef.current
     if (!el) return
+
+    const routeState = state as { fromGallery?: boolean } | null
+    if (routeState?.fromGallery || hasPendingTransition()) {
+      gsap.set(el, { opacity: 1, y: 0, clearProps: 'transform,opacity' })
+      return
+    }
 
     const prefersReducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
@@ -45,7 +53,7 @@ export function RouteTransition({ children }: RouteTransitionProps) {
     }, containerRef)
 
     return () => ctx.revert()
-  }, [pathname])
+  }, [pathname, state, hasPendingTransition])
 
   return (
     <div ref={containerRef} className="flex-1 flex flex-col w-full">

@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import ScrollReveal from '../components/motion/ScrollReveal'
 import {
   getAdjacentProjects,
@@ -8,10 +8,21 @@ import {
   PROJECTS,
   type ProjectItem,
 } from '../data/projects'
-import { getPrimaryArtworkSrc } from '../lib/artwork'
+import { getThemeById, type PortfolioTheme } from '../data/themes'
 import useDocumentMeta from '../hooks/useDocumentMeta'
+import { getPrimaryArtworkSrc } from '../lib/artwork'
+import { runFlipOverlay } from '../lib/flipOverlay'
+import { useActiveTheme } from '../lib/themeContext'
 
-function CoverMedia({ project }: { project: ProjectItem }) {
+function CoverMedia({
+  project,
+  theme,
+  coverBoxRef,
+}: {
+  project: ProjectItem
+  theme: PortfolioTheme
+  coverBoxRef: React.RefObject<HTMLDivElement | null>
+}) {
   const { cover } = project
   const [imgSrc, setImgSrc] = useState(() => getPrimaryArtworkSrc(cover))
   const [failedAll, setFailedAll] = useState(false)
@@ -39,7 +50,7 @@ function CoverMedia({ project }: { project: ProjectItem }) {
         rafId = 0
         const rect = img.getBoundingClientRect()
         const progress = Math.max(-1, Math.min(1, rect.top / Math.max(1, window.innerHeight)))
-        yTo(progress * -3)
+        yTo(progress * -2.5)
       })
     }
 
@@ -62,16 +73,20 @@ function CoverMedia({ project }: { project: ProjectItem }) {
   if (failedAll) {
     return (
       <div
-        className="w-full aspect-[16/9] border border-[var(--border-hairline)] flex flex-col justify-between p-6 md:p-10"
-        style={{ backgroundColor: project.tone }}
+        ref={coverBoxRef}
+        className="w-full aspect-[16/9] border flex flex-col justify-between p-6 md:p-10"
+        style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       >
         <span
           className="font-mono text-xs uppercase tracking-[0.22em]"
-          style={{ color: project.accentColor }}
+          style={{ color: theme.accent }}
         >
           {project.index} // COVER UNAVAILABLE
         </span>
-        <span className="font-display text-4xl md:text-6xl uppercase tracking-tight text-ivory/80">
+        <span
+          className="font-display text-4xl md:text-6xl uppercase tracking-tight"
+          style={{ color: theme.foreground }}
+        >
           {project.title}
         </span>
       </div>
@@ -79,7 +94,11 @@ function CoverMedia({ project }: { project: ProjectItem }) {
   }
 
   return (
-    <div className="w-full aspect-[16/9] border border-[var(--border-hairline)] bg-carbon overflow-hidden">
+    <div
+      ref={coverBoxRef}
+      style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+      className="w-full aspect-[16/9] border overflow-hidden"
+    >
       <picture className="block h-full w-full">
         {cover.avifSrc && imgSrc !== cover.fallbackSrc ? (
           <source srcSet={cover.avifSrc} type="image/avif" />
@@ -93,7 +112,7 @@ function CoverMedia({ project }: { project: ProjectItem }) {
           alt={`${project.title} — ${project.domain} cover`}
           style={{ objectPosition: cover.objectPosition }}
           onError={handleError}
-          className="h-full w-full object-cover block scale-105 will-change-transform"
+          className="h-full w-full object-contain block will-change-transform"
           draggable={false}
         />
       </picture>
@@ -104,17 +123,21 @@ function CoverMedia({ project }: { project: ProjectItem }) {
 interface EditorialSectionProps {
   sectionNumber: string
   label: string
+  theme: PortfolioTheme
   children: React.ReactNode
 }
 
-function EditorialSection({ sectionNumber, label, children }: EditorialSectionProps) {
+function EditorialSection({ sectionNumber, label, theme, children }: EditorialSectionProps) {
   return (
     <ScrollReveal>
-      <section className="border-t border-[var(--border-hairline)] py-10 md:py-14">
+      <section style={{ borderColor: theme.border }} className="border-t py-10 md:py-14">
         <div className="swiss-grid">
           <div className="col-span-4 md:col-span-3 lg:col-span-4">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-chrome">
-              <span className="text-crimson">{sectionNumber}</span> // {label}
+            <p
+              style={{ color: theme.muted }}
+              className="font-mono text-xs uppercase tracking-[0.2em]"
+            >
+              <span style={{ color: theme.accent }}>{sectionNumber}</span> // {label}
             </p>
           </div>
           <div className="col-span-4 md:col-span-5 lg:col-span-8">{children}</div>
@@ -126,7 +149,14 @@ function EditorialSection({ sectionNumber, label, children }: EditorialSectionPr
 
 export function Project() {
   const { slug } = useParams<{ slug: string }>()
+  const navigate = useNavigate()
   const project = slug ? getProjectBySlug(slug) : PROJECTS[0]
+  const { setActiveTheme, consumePendingTransition, setPendingTransition } = useActiveTheme()
+
+  const coverBoxRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  const theme = getThemeById(project?.id)
 
   useDocumentMeta({
     title: project
@@ -140,6 +170,94 @@ export function Project() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [slug])
+
+  useEffect(() => {
+    setActiveTheme(theme)
+  }, [setActiveTheme, theme])
+
+  // Shared-element FLIP expansion from curved gallery into case-study cover
+  useEffect(() => {
+    if (!project) return
+    const payload = consumePendingTransition(project.id, 'expand')
+    const coverEl = coverBoxRef.current
+    const bodyEl = contentRef.current
+    if (!payload || !coverEl) return
+
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    if (prefersReducedMotion) return
+
+    gsap.set(coverEl, { opacity: 0 })
+    if (bodyEl) {
+      gsap.set(bodyEl, { opacity: 0, y: 12 })
+    }
+
+    const cancelFlip = runFlipOverlay({
+      fromRect: payload.rect,
+      toElement: coverEl,
+      src: payload.src,
+      background: payload.background,
+      duration: 0.48,
+      onComplete: () => {
+        gsap.set(coverEl, { opacity: 1 })
+      },
+    })
+
+    const bodyTween = bodyEl
+      ? gsap.to(bodyEl, {
+          opacity: 1,
+          y: 0,
+          duration: 0.4,
+          delay: 0.18,
+          ease: 'power2.out',
+          overwrite: 'auto',
+          clearProps: 'transform,opacity',
+        })
+      : null
+
+    return () => {
+      cancelFlip()
+      bodyTween?.kill()
+      gsap.set(coverEl, { opacity: 1 })
+      if (bodyEl) {
+        gsap.set(bodyEl, { opacity: 1, y: 0 })
+      }
+    }
+  }, [project, consumePendingTransition])
+
+  const handleBackToProjects = () => {
+    if (!project) {
+      navigate('/?view=projects')
+      return
+    }
+
+    const targetUrl = `/?view=projects&slide=${project.slug}`
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    const coverEl = coverBoxRef.current
+
+    if (prefersReducedMotion || !coverEl) {
+      navigate(targetUrl)
+      return
+    }
+
+    const rect = coverEl.getBoundingClientRect()
+    setPendingTransition({
+      projectId: project.id,
+      src: getPrimaryArtworkSrc(project.carousel),
+      background: theme.background,
+      rect: {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      },
+      mode: 'collapse',
+    })
+    navigate(targetUrl, { state: { fromGallery: true } })
+  }
 
   if (!project) {
     return (
@@ -156,16 +274,16 @@ export function Project() {
           </p>
           <div className="flex flex-wrap gap-4">
             <Link
-              to="/archive"
+              to="/?view=projects"
               className="border border-[var(--border-strong)] px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-ivory hover:border-crimson hover:text-crimson transition-colors"
             >
-              View Index
+              Back to Projects
             </Link>
             <Link
-              to="/"
+              to="/archive"
               className="border border-[var(--border-hairline)] px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-chrome hover:border-crimson hover:text-ivory transition-colors"
             >
-              Return Home
+              View Index
             </Link>
           </div>
         </div>
@@ -184,72 +302,111 @@ export function Project() {
   const overviewText = cs?.overview ?? project.summary
 
   return (
-    <main className="flex-1 bg-obsidian text-ivory">
+    <main
+      style={{ backgroundColor: theme.background, color: theme.foreground }}
+      className="flex-1 transition-colors duration-500"
+    >
       {/* Header */}
-      <header className="editorial-container pt-10 pb-8 md:pt-16 md:pb-12">
+      <header className="editorial-container pt-8 pb-8 md:pt-14 md:pb-12">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={handleBackToProjects}
+            style={{
+              borderColor: theme.border,
+              color: theme.foreground,
+              backgroundColor: theme.surface,
+            }}
+            className="border px-3.5 py-2 !rounded-full font-mono text-[11px] uppercase tracking-[0.18em] hover:opacity-80 transition-opacity cursor-pointer"
+          >
+            ← BACK TO PROJECTS
+          </button>
+
+          <Link
+            to="/archive"
+            style={{ color: theme.muted }}
+            className="font-mono text-xs uppercase tracking-[0.2em] hover:opacity-100 transition-opacity"
+          >
+            INDEX ({PROJECTS.length.toString().padStart(2, '0')})
+          </Link>
+        </div>
+
         <div className="swiss-grid items-end">
-          <div className="col-span-4 md:col-span-8 lg:col-span-9">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.22em] text-chrome mb-4">
-              <span className="text-crimson">{project.index}</span>
+          <div className="col-span-4 md:col-span-8 lg:col-span-12">
+            <div
+              style={{ color: theme.muted }}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.22em] mb-4"
+            >
+              <span style={{ color: theme.accent }}>{project.index}</span>
               <span>{project.domain}</span>
               {project.isFlagship ? (
-                <span className="border border-crimson px-2 py-0.5 text-[10px] text-crimson">
+                <span
+                  style={{ borderColor: theme.accent, color: theme.accent }}
+                  className="border px-2 py-0.5 text-[10px]"
+                >
                   FLAGSHIP
                 </span>
               ) : null}
               {cs?.status ? (
-                <span className="border border-[var(--border-hairline)] px-2 py-0.5 text-[10px] text-ivory">
+                <span
+                  style={{ borderColor: theme.border, color: theme.foreground }}
+                  className="border px-2 py-0.5 text-[10px]"
+                >
                   {cs.status}
                 </span>
               ) : null}
             </div>
 
-            <h1 className="font-display text-6xl sm:text-7xl md:text-8xl uppercase tracking-tight leading-[0.9] text-ivory">
+            <h1
+              style={{ color: theme.foreground }}
+              className="font-display text-6xl sm:text-7xl md:text-8xl uppercase tracking-tight leading-[0.9]"
+            >
               {project.title}
             </h1>
-          </div>
-
-          <div className="col-span-4 md:col-span-8 lg:col-span-3 lg:text-right">
-            <Link
-              to="/archive"
-              className="inline-block font-mono text-xs uppercase tracking-[0.2em] text-chrome hover:text-crimson transition-colors"
-            >
-              INDEX ({PROJECTS.length.toString().padStart(2, '0')})
-            </Link>
           </div>
         </div>
       </header>
 
       {/* Full-width cinematic cover */}
       <section aria-label={`${project.title} cover`} className="w-full editorial-container pb-12 md:pb-16">
-        <CoverMedia project={project} />
+        <CoverMedia project={project} theme={theme} coverBoxRef={coverBoxRef} />
       </section>
 
       {/* Editorial case study sections (only verified fields rendered) */}
-      <div className="editorial-container">
-        <EditorialSection sectionNumber={nextSectionNumber()} label="OVERVIEW">
-          <p className="text-lg md:text-xl leading-relaxed text-ivory max-w-2xl">
+      <div ref={contentRef} className="editorial-container">
+        <EditorialSection sectionNumber={nextSectionNumber()} label="OVERVIEW" theme={theme}>
+          <p style={{ color: theme.foreground }} className="text-lg md:text-xl leading-relaxed max-w-2xl">
             {overviewText}
           </p>
         </EditorialSection>
 
         {cs?.problem || cs?.audience ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="PROBLEM & AUDIENCE">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="PROBLEM & AUDIENCE" theme={theme}>
             <div className="space-y-6 max-w-2xl">
               {cs.problem ? (
                 <div>
-                  <h2 className="font-mono text-xs uppercase tracking-[0.18em] text-chrome mb-2">
+                  <h2
+                    style={{ color: theme.muted }}
+                    className="font-mono text-xs uppercase tracking-[0.18em] mb-2"
+                  >
                     Problem Statement
                   </h2>
-                  <p className="text-base leading-relaxed text-ivory/90">{cs.problem}</p>
+                  <p style={{ color: theme.foreground }} className="text-base leading-relaxed opacity-90">
+                    {cs.problem}
+                  </p>
                 </div>
               ) : null}
               {cs.audience ? (
                 <div>
-                  <h2 className="font-mono text-xs uppercase tracking-[0.18em] text-chrome mb-2">
+                  <h2
+                    style={{ color: theme.muted }}
+                    className="font-mono text-xs uppercase tracking-[0.18em] mb-2"
+                  >
                     Target Audience
                   </h2>
-                  <p className="text-base leading-relaxed text-ivory/90">{cs.audience}</p>
+                  <p style={{ color: theme.foreground }} className="text-base leading-relaxed opacity-90">
+                    {cs.audience}
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -257,20 +414,25 @@ export function Project() {
         ) : null}
 
         {cs?.solution ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="ENGINEERING SOLUTION">
-            <p className="text-base leading-relaxed text-ivory/90 max-w-2xl">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="ENGINEERING SOLUTION" theme={theme}>
+            <p style={{ color: theme.foreground }} className="text-base leading-relaxed opacity-90 max-w-2xl">
               {cs.solution}
             </p>
           </EditorialSection>
         ) : null}
 
         {cs?.techStack && cs.techStack.length > 0 ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="TECHNOLOGY STACK">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="TECHNOLOGY STACK" theme={theme}>
             <ul className="flex flex-wrap gap-2">
               {cs.techStack.map((item) => (
                 <li
                   key={item}
-                  className="border border-[var(--border-hairline)] bg-carbon px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-ivory"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.surface,
+                    color: theme.foreground,
+                  }}
+                  className="border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em]"
                 >
                   {item}
                 </li>
@@ -279,24 +441,33 @@ export function Project() {
           </EditorialSection>
         ) : null}
 
-        {cs?.architectureDiagram && cs.architectureDiagram.length > 0 || (cs?.architecture && cs.architecture.length > 0) ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="SYSTEM ARCHITECTURE">
+        {(cs?.architectureDiagram && cs.architectureDiagram.length > 0) ||
+        (cs?.architecture && cs.architecture.length > 0) ? (
+          <EditorialSection sectionNumber={nextSectionNumber()} label="SYSTEM ARCHITECTURE" theme={theme}>
             <div className="space-y-8 max-w-2xl">
               {cs.architectureDiagram && cs.architectureDiagram.length > 0 ? (
                 <div
                   role="img"
                   aria-label={`${project.title} system architecture diagram`}
-                  className="border border-[var(--border-hairline)] bg-carbon/50 divide-y divide-[var(--border-hairline)]"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.surface,
+                  }}
+                  className="border divide-y"
                 >
                   {cs.architectureDiagram.map((node, idx) => (
                     <div
                       key={node.layer}
+                      style={{ borderColor: theme.border }}
                       className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
-                      <span className="font-mono text-xs uppercase tracking-[0.18em] text-crimson">
+                      <span
+                        style={{ color: theme.accent }}
+                        className="font-mono text-xs uppercase tracking-[0.18em]"
+                      >
                         {node.layer}
                       </span>
-                      <span className="text-sm text-ivory/90 font-mono">
+                      <span style={{ color: theme.foreground }} className="text-sm font-mono opacity-90">
                         {node.detail}
                       </span>
                       {idx < cs.architectureDiagram!.length - 1 ? (
@@ -312,7 +483,8 @@ export function Project() {
                   {cs.architecture.map((item) => (
                     <li
                       key={item}
-                      className="border-l border-crimson pl-4 text-base text-ivory/90"
+                      style={{ borderColor: theme.accent, color: theme.foreground }}
+                      className="border-l pl-4 text-base opacity-90"
                     >
                       {item}
                     </li>
@@ -324,12 +496,13 @@ export function Project() {
         ) : null}
 
         {cs?.capabilities && cs.capabilities.length > 0 ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="KEY CAPABILITIES">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="KEY CAPABILITIES" theme={theme}>
             <ul className="space-y-3 max-w-2xl">
               {cs.capabilities.map((item) => (
                 <li
                   key={item}
-                  className="border-b border-[var(--border-hairline)] pb-3 text-base text-ivory/90"
+                  style={{ borderColor: theme.border, color: theme.foreground }}
+                  className="border-b pb-3 text-base opacity-90"
                 >
                   {item}
                 </li>
@@ -339,18 +512,41 @@ export function Project() {
         ) : null}
 
         {cs?.benchmarks && cs.benchmarks.length > 0 ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="TESTING & VERIFIED BENCHMARKS">
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-[var(--border-hairline)] border border-[var(--border-hairline)] max-w-2xl">
+          <EditorialSection
+            sectionNumber={nextSectionNumber()}
+            label="TESTING & VERIFIED BENCHMARKS"
+            theme={theme}
+          >
+            <dl
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.border,
+              }}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-px border max-w-2xl"
+            >
               {cs.benchmarks.map((entry) => (
-                <div key={entry.label} className="bg-obsidian p-6">
-                  <dt className="font-mono text-[11px] uppercase tracking-[0.18em] text-chrome mb-2">
+                <div
+                  key={entry.label}
+                  style={{ backgroundColor: theme.background }}
+                  className="p-6"
+                >
+                  <dt
+                    style={{ color: theme.muted }}
+                    className="font-mono text-[11px] uppercase tracking-[0.18em] mb-2"
+                  >
                     {entry.label}
                   </dt>
-                  <dd className="font-display text-4xl md:text-5xl uppercase tracking-tight text-ivory">
+                  <dd
+                    style={{ color: theme.foreground }}
+                    className="font-display text-4xl md:text-5xl uppercase tracking-tight"
+                  >
                     {entry.value}
                   </dd>
                   {entry.context ? (
-                    <dd className="text-xs text-chrome mt-2 leading-relaxed">
+                    <dd
+                      style={{ color: theme.muted }}
+                      className="text-xs mt-2 leading-relaxed"
+                    >
                       {entry.context}
                     </dd>
                   ) : null}
@@ -361,10 +557,10 @@ export function Project() {
         ) : null}
 
         {cs?.challenges && cs.challenges.length > 0 ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="CHALLENGES & LIMITATIONS">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="CHALLENGES & LIMITATIONS" theme={theme}>
             <ul className="space-y-3 max-w-2xl">
               {cs.challenges.map((item) => (
-                <li key={item} className="text-base text-chrome">
+                <li key={item} style={{ color: theme.muted }} className="text-base">
                   — {item}
                 </li>
               ))}
@@ -373,18 +569,18 @@ export function Project() {
         ) : null}
 
         {cs?.contribution ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="PERSONAL CONTRIBUTION">
-            <p className="text-base leading-relaxed text-ivory/90 max-w-2xl">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="PERSONAL CONTRIBUTION" theme={theme}>
+            <p style={{ color: theme.foreground }} className="text-base leading-relaxed opacity-90 max-w-2xl">
               {cs.contribution}
             </p>
           </EditorialSection>
         ) : null}
 
         {cs?.roadmap && cs.roadmap.length > 0 ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="FUTURE ROADMAP">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="FUTURE ROADMAP" theme={theme}>
             <ul className="space-y-3 max-w-2xl">
               {cs.roadmap.map((item) => (
-                <li key={item} className="text-base text-chrome">
+                <li key={item} style={{ color: theme.muted }} className="text-base">
                   — {item}
                 </li>
               ))}
@@ -393,14 +589,19 @@ export function Project() {
         ) : null}
 
         {cs?.links && (cs.links.github || cs.links.live) ? (
-          <EditorialSection sectionNumber={nextSectionNumber()} label="VERIFIED LINKS">
+          <EditorialSection sectionNumber={nextSectionNumber()} label="VERIFIED LINKS" theme={theme}>
             <div className="flex flex-wrap gap-4">
               {cs.links.github ? (
                 <a
                   href={cs.links.github}
                   target="_blank"
                   rel="noreferrer"
-                  className="border border-[var(--border-strong)] px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-ivory hover:border-crimson hover:text-crimson transition-colors"
+                  style={{
+                    borderColor: theme.border,
+                    color: theme.foreground,
+                    backgroundColor: theme.surface,
+                  }}
+                  className="border px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] hover:opacity-80 transition-opacity"
                 >
                   GitHub Repository
                 </a>
@@ -410,7 +611,12 @@ export function Project() {
                   href={cs.links.live}
                   target="_blank"
                   rel="noreferrer"
-                  className="border border-[var(--border-strong)] px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-ivory hover:border-crimson hover:text-crimson transition-colors"
+                  style={{
+                    borderColor: theme.border,
+                    color: theme.foreground,
+                    backgroundColor: theme.surface,
+                  }}
+                  className="border px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] hover:opacity-80 transition-opacity"
                 >
                   Live Demonstration
                 </a>
@@ -423,29 +629,50 @@ export function Project() {
       {/* Previous / Next Project Navigation */}
       <nav
         aria-label="Adjacent projects"
-        className="editorial-container border-t border-[var(--border-hairline)] py-10 md:py-14"
+        style={{ borderColor: theme.border }}
+        className="editorial-container border-t py-10 md:py-14"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <Link
             to={`/project/${prev.slug}`}
-            className="group border border-[var(--border-hairline)] bg-carbon/40 p-6 hover:border-crimson transition-colors"
+            style={{
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+            }}
+            className="group border p-6 hover:opacity-85 transition-opacity"
           >
-            <span className="block font-mono text-[11px] uppercase tracking-[0.2em] text-chrome mb-2">
+            <span
+              style={{ color: theme.muted }}
+              className="block font-mono text-[11px] uppercase tracking-[0.2em] mb-2"
+            >
               ← PREV // {prev.index}
             </span>
-            <span className="font-display text-3xl md:text-4xl uppercase tracking-tight text-ivory group-hover:text-crimson transition-colors">
+            <span
+              style={{ color: theme.foreground }}
+              className="font-display text-3xl md:text-4xl uppercase tracking-tight"
+            >
               {prev.title}
             </span>
           </Link>
 
           <Link
             to={`/project/${next.slug}`}
-            className="group border border-[var(--border-hairline)] bg-carbon/40 p-6 sm:text-right hover:border-crimson transition-colors"
+            style={{
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+            }}
+            className="group border p-6 sm:text-right hover:opacity-85 transition-opacity"
           >
-            <span className="block font-mono text-[11px] uppercase tracking-[0.2em] text-chrome mb-2">
+            <span
+              style={{ color: theme.muted }}
+              className="block font-mono text-[11px] uppercase tracking-[0.2em] mb-2"
+            >
               {next.index} // NEXT →
             </span>
-            <span className="font-display text-3xl md:text-4xl uppercase tracking-tight text-ivory group-hover:text-crimson transition-colors">
+            <span
+              style={{ color: theme.foreground }}
+              className="font-display text-3xl md:text-4xl uppercase tracking-tight"
+            >
               {next.title}
             </span>
           </Link>
