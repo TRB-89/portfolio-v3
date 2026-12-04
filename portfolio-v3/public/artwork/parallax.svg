@@ -1,0 +1,19 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+  <rect width="1600" height="1000" fill="#090D0C" />
+  <g stroke="#1F2A27" stroke-width="1" opacity="0.65">
+    <line x1="200" y1="0" x2="200" y2="1000" />
+    <line x1="533" y1="0" x2="533" y2="1000" />
+    <line x1="800" y1="0" x2="800" y2="1000" />
+    <line x1="1066" y1="0" x2="1066" y2="1000" />
+    <line x1="1400" y1="0" x2="1400" y2="1000" />
+    <line x1="0" y1="250" x2="1600" y2="250" />
+    <line x1="0" y1="500" x2="1600" y2="500" />
+    <line x1="0" y1="750" x2="1600" y2="750" />
+  </g>
+  <rect x="200" y="250" width="1200" height="500" fill="none" stroke="#8C9A96" stroke-width="1.5" opacity="0.45" />
+  <line x1="200" y1="750" x2="1400" y2="250" stroke="#8C9A96" stroke-width="1" opacity="0.35" />
+  <circle cx="800" cy="500" r="210" fill="none" stroke="#F1EFE9" stroke-width="1" opacity="0.18" />
+  <text x="230" y="305" fill="#B7B9BD" font-family="monospace" font-size="22" letter-spacing="6" opacity="0.8">TRB // VOL.03 // 03</text>
+  <text x="800" y="535" text-anchor="middle" fill="#F1EFE9" font-family="sans-serif" font-weight="700" font-size="136" letter-spacing="14" opacity="0.16">PARALLAX</text>
+  <text x="1370" y="720" text-anchor="end" fill="#8C9A96" font-family="monospace" font-size="18" letter-spacing="4" opacity="0.75">PLACEHOLDER ARTWORK</text>
+</svg>

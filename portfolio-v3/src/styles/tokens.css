@@ -1,0 +1,42 @@
+@theme {
+  --color-obsidian: #090909;
+  --color-carbon: #191817;
+  --color-crimson: #A33B30;
+  --color-chrome: #B7B9BD;
+  --color-ivory: #F2EEE7;
+
+  --color-primary: #A33B30;
+  --color-primary-deep: #84312B;
+  --color-bg: #A33B30;
+  --color-surface: #191817;
+  --color-text: #F2EEE7;
+
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-none: 0px;
+}
+
+:root {
+  --bg-obsidian: #090909;
+  --bg-carbon: #191817;
+  --accent-crimson: #A33B30;
+  --text-chrome: #B7B9BD;
+  --text-ivory: #F2EEE7;
+  --border-hairline: rgba(183, 185, 189, 0.16);
+  --border-strong: rgba(242, 238, 231, 0.28);
+
+  --color-primary: #A33B30;
+  --color-primary-deep: #84312B;
+  --color-bg: #A33B30;
+  --color-surface: #191817;
+  --color-text: #F2EEE7;
+  --color-text-muted: rgba(242, 238, 231, 0.9);
+  --red-border: rgba(242, 238, 231, 0.24);
+
+  color-scheme: dark;
+  background-color: var(--bg-obsidian);
+  color: var(--text-ivory);
+  font-family: var(--font-sans);
+}
