@@ -44,6 +44,10 @@
   - Final build (`npx tsc -b`, `npx oxlint .`, `npm run build`) and Revision 2 Playwright suites (`R2.3`, `R2.4–R2.5`, `R2.6`) passed with zero console/page errors.
   - Production Lighthouse audit (`http://localhost:4173/`): Performance `90`, Accessibility `100`, Best Practices `100`, SEO `100`.
   - Release committed (`release: Portfolio V3 R2 — immersive brand experience`) and pushed to `origin main`.
+- **Phase R2.9 (Unified Homepage & Project Dashboard)**:
+  - Unified `HOME` and `PROJECTS` in `src/pages/Home.tsx` around the single full-sized curved 3D gallery dashboard, removing the separate `I ENGINEER.` / miniature preview / `VIEW PROJECTS` layout expansion.
+  - Centered the `TARUN R.` personal portrait slide by default with `"Intelligent systems and digital experiences"` supporting text and a minimal `VIEW PROFILE` action linking to `/about`, while syncing drag/wheel/button carousel movement with `?view=home` and `?view=projects&slide=<slug>` (preserving last selected project and browser history).
+  - Verified with `npx tsc -b`, `npx oxlint .` (`0` warnings, `0` errors across `29` files), `npm run build` (`dist/assets/index-DdDFeaHs.css` 32.56 kB, `dist/assets/index-DyVE-yrY.js` 412.78 kB), and Playwright (`PHASE R2.9 PLAYWRIGHT VERIFICATION PASSED`) at identical `1440x900` desktop and `375x812` mobile viewports (not yet committed/pushed, awaiting user approval).
 
 ## Pending Work
 - Optional `public/branding/*.png` conversion if standalone logo files are supplied later.
